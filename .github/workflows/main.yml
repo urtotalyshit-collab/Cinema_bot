@@ -1,3 +1,4 @@
+
 name: Vox Cinema Check
 
 on:
@@ -15,17 +16,40 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests curl_cffi
+
+      - name: Install dependencies
+        run: pip install requests curl_cffi
+
+      - name: Validate Telegram configuration
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_TOKEN" ]; then
+            echo "ERROR: TELEGRAM_TOKEN is missing!"
+            exit 1
+          fi
+
+          if [ -z "$CHAT_ID" ]; then
+            echo "ERROR: CHAT_ID is missing!"
+            exit 1
+          fi
+
+          echo "Telegram configuration exists."
+
       - name: Run check
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
         run: python check.py
+
       - name: Save state
         run: |
           git config user.name "bot"
