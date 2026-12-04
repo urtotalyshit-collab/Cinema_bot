@@ -1,4 +1,5 @@
 import os, re, json, time, requests
+from curl_cffi import requests as cr
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -6,16 +7,20 @@ BASE = "https://egy.voxcinemas.com"
 CINEMAS = ["city-centre-almaza"]
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
-HEADERS = {"User-Agent": "Mozilla/5.0"}
-STATE_FILE = "state.json"
-
-MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
+HEADERS = {"Accept-Language": "en-US,en;q=0.9"}
 
 
 def fetch(url):
-    r = requests.get(url, headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    return r.text
+    last = None
+    for attempt in range(3):
+        try:
+            r = cr.get(url, headers=HEADERS, impersonate="chrome", timeout=60)
+            r.raise_for_status()
+            return r.text
+        except Exception as e:
+            last = e
+            time.sleep(5)
+    raise last
 
 
 def send(text):
@@ -53,7 +58,11 @@ def extract_dates(html):
     return found
 
 
-movies = get_movies()
+try:
+    movies = get_movies()
+except Exception as e:
+    print("Could not load site:", e)
+    raise SystemExit(0)
 state = json.load(open(STATE_FILE)) if os.path.exists(STATE_FILE) else None
 new_state = {}
 total_dates = 0
